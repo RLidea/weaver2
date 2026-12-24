@@ -2,10 +2,11 @@ import type { Preview } from '@storybook/react';
 import '../src/app/globals.css';
 
 const preview: Preview = {
+  // Storybook 11 은 globalTypes 의 defaultValue 를 읽지 않는다 — 처음 값은 initialGlobals 에 둔다.
+  initialGlobals: { skin: 'default' },
   globalTypes: {
     skin: {
       description: '스킨 테마',
-      defaultValue: 'default',
       toolbar: {
         title: 'Skin',
         icon: 'paintbrush',

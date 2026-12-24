@@ -94,12 +94,8 @@ overrides:
 # 운영 번들·서버에는 실리지 않는다. audit-gate 가 「넘긴 것」으로 따로 세어 보여 준다.
 auditConfig:
   ignoreGhsas:
-    # webpack-dev-middleware — 패치는 7.4.5 인데 @storybook/builder-webpack5 10.6.x 가 ^6 을 문다.
-    # Storybook 로컬 개발 서버에서만 돈다. 지울 신호: 빌더가 ^7 을 물면.
-    - GHSA-g84c-rxfj-3j2c
-    # elliptic (2026-11-26) — 패치판 >=6.6.2 가 npm 에 아직 없다 (최신 6.6.1). @storybook/nextjs 의
-    # 브라우저 폴리필(crypto-browserify)이 문다. 지울 신호: npm view elliptic version 이 6.6.2 이상이면.
-    - GHSA-848j-6mx2-7j84
+    # (webpack-dev-middleware GHSA-g84c-rxfj-3j2c · elliptic GHSA-848j-6mx2-7j84 는 2026-12-25 지웠다 —
+    #   Storybook 11 의 빌더가 webpack-dev-middleware 8 을 물고, 브라우저 폴리필을 버려 elliptic 을 안 문다.)
     # domutils — 패치는 4.1.0 부터인데 (감사는 >=4.0.3 이라 적지만 그 판은 npm 에 없다)
     # 4 로 올리면 css-select 4.3.0 이 깨진다
     # (`adapter.isTag is not a function` — 2026-12-24 override 로 올려 보고 되돌렸다).
