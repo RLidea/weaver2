@@ -49,43 +49,66 @@ overrides:
   # `pnpm update -r --depth Infinity next sharp` 로도 안 내려왔다.
   # 지울 신호: 이 두 줄을 지우고 `pnpm install && pnpm audit --prod` 에 next·sharp 가 안 나오면.
   # 2026-11-26: 16.3.8 에 critical(GHSA-2464-fhr4-w9xw 등) — 바닥을 16.4.6 으로 올렸다.
-  next@<16.4.6: 16.4.6
+  # 2026-12-24: 16.5.2 가 보안 배포다 — high 5 · moderate 3 (GHSA-4f2j-f7g9-g3gf ·
+  #   GHSA-v3w4-h9c5-whmh(proxy 인가 우회) 등), 영향 범위 >=16.0.0 <=16.5.1, 16.4.x 패치는 없다.
+  #   🔴 `pnpm audit` 에는 아직 안 잡힌다 (전역 권고 DB 미등재) — 저장소 권고로 확인했다:
+  #   gh api repos/vercel/next.js/security-advisories/<GHSA>. 바닥을 16.5.3 으로 올렸다.
+  next@<16.5.3: 16.5.3
   sharp@<0.35.5: ^0.35.5
 
-  # prisma 7.10 CLI 가 못으로 박는 둘 (2026-10-09). @prisma/client 가 prisma 를 peer 로 물어
-  # audit 은 「프로덕션」으로 세지만, 둘 다 CLI(설정 병합·prisma dev 의 MySQL)에서만 돌고
+  # prisma CLI 가 못으로 박는 mysql2 (2026-10-09). @prisma/client 가 prisma 를 peer 로 물어
+  # audit 은 「프로덕션」으로 세지만, CLI(prisma dev 의 MySQL)에서만 돌고
   # 앱 번들·서버 런타임에는 실리지 않는다.
-  #   mysql2 — prisma 가 3.15.3 을 박는다. 패치는 >=3.22.0, 같은 메이저라 그대로 올린다.
-  #   deepmerge-ts — @prisma/config 가 7.1.5 를 박는다. 패치는 8 뿐이다. 8 의 깨지는 변경은
-  #     Map 값 병합·타입 이름 변경·deepmergeInto 인데, @prisma/config 는 deepmerge() 로
-  #     평범한 설정 객체만 합친다 — generate·validate·migrate deploy·db seed 로 확인했다.
-  # 지울 신호: npm view prisma@<새판> dependencies.mysql2 가 >=3.22.0 이고
-  #   npm view @prisma/config@<새판> dependencies 의 deepmerge-ts 가 >=8 이면.
-  mysql2@<3.22.0: ^3.22.0
-  deepmerge-ts@<8.0.0: ^8.0.0
+  #   2026-12-24: prisma 7.10.1 은 3.24.4 를 박는다. GHSA-f763-mv98-7rv9 의 패치는 >=3.25.0 (3.24.7 은 npm 에 없다),
+  #   같은 메이저라 그대로 올린다 (바닥을 3.22.0 → 3.25.0 으로 올렸다).
+  #   함께 있던 deepmerge-ts override 는 지웠다 — @prisma/config 7.10.1 이 스스로 8.0.2 를 문다.
+  # 지울 신호: npm view prisma@<새판> dependencies.mysql2 가 >=3.25.0 이면.
+  mysql2@<3.25.0: ^3.25.0
   # effect — @prisma/config 7.10 이 3.20.0 을 박는다 (2026-11-26, GHSA-7589-6fvf-x4pw).
   #   패치는 >=3.22.1, 같은 메이저 3 안에서 올린다 (^3 — 4 로 갈아끼우지 않는다).
-  #   위 둘처럼 CLI(설정 읽기)에서만 돈다. generate·validate·migrate status 로 확인했다.
+  #   위 mysql2 처럼 CLI(설정 읽기)에서만 돈다. generate·validate·migrate status 로 확인했다.
   # 지울 신호: npm view @prisma/config@<새판> dependencies.effect 가 >=3.22.1 이면.
   effect@<3.22.1: ^3.22.5
 
-# 고칠 판이 아직 없어 «드러내 놓고» 넘기는 권고 (2026-10-09). 둘 다 dev 도구 전용이고
+  # dev 도구가 무는 셋 — 패치가 다음 메이저에만 있어 메이저째 갈아끼운다 (2026-12-24).
+  # 운영 번들·서버 런타임에는 실리지 않는다.
+  #   glob 10/13 → 14 · minimatch 9/10 → 11: jest 30(jest-config · jest-runtime · @jest/reporters) ·
+  #     test-exclude · fork-ts-checker-webpack-plugin 이 문다. 14 · 11 모두 CJS 빌드가 있다.
+  #     jest --coverage · nest build · test:integration 으로 확인했다.
+  #     🔴 glob 의 범위를 13 부터로 좁히지 마라. test-exclude 가 무는 glob 10 이 남으면 그 glob 이
+  #     minimatch 11 을 받아, 경로가 붙은 패턴(`src/*.ts`)을 하나도 못 찾는다 (2026-12-24 실측: 6개 → 0개,
+  #     오류 없이). glob 과 minimatch 두 줄은 함께 두고 함께 지운다.
+  #   css-what 6 → 8: Storybook webpack 빌더의 html-webpack-plugin 이 오류를 예쁘게 찍을 때
+  #     (pretty-error → renderkid → css-select 4)만 돈다. ESM 전용이라 CJS 인 css-select 가
+  #     require(esm) 으로 부른다 — Node 22.12 이상이 필요하다. pretty-error 출력이 올리기 전과
+  #     바이트까지 같은 것을 확인했다.
+  #   🔴 같은 자리의 domutils 는 올리지 못했다 — 아래 ignoreGhsas 에 적었다.
+  # 지울 신호: 한 줄 지우고 `pnpm install && node scripts/audit-gate.mjs --level=low` 에
+  #   그 패키지가 다시 안 나오면 (상위가 스스로 판을 올린 것이다). 기다릴 권고: glob 은
+  #   GHSA-qxr8-q827-836c · GHSA-3g3m-2fjr-6pw4, minimatch 는 GHSA-c859-jr93-m5j4 · GHSA-g3hv-75wg-m249, css-what 은 GHSA-4x64-245j-54h4 외 둘.
+  'glob@>=9.0.0 <14.0.6': ^14.0.6
+  'minimatch@>=7.4.0 <11.0.8': ^11.0.8
+  css-what@<8.1.0: ^8.1.0
+
+# 고칠 판이 아직 없어 «드러내 놓고» 넘기는 권고 (2026-10-09). 모두 dev 도구 전용이고
 # 운영 번들·서버에는 실리지 않는다. audit-gate 가 「넘긴 것」으로 따로 세어 보여 준다.
 auditConfig:
   ignoreGhsas:
-    # braces — 권고의 패치판 >=3.0.4 가 npm 에 아직 없다 (최신 3.0.3).
-    # jest 29 → micromatch 4 가 문다. 지울 신호: npm view braces versions 에 3.0.4 가 생기면.
-    - GHSA-vfj7-8cjw-p6xm
     # webpack-dev-middleware — 패치는 7.4.5 인데 @storybook/builder-webpack5 10.6.x 가 ^6 을 문다.
     # Storybook 로컬 개발 서버에서만 돈다. 지울 신호: 빌더가 ^7 을 물면.
     - GHSA-g84c-rxfj-3j2c
-    # 아래 셋은 2026-11-26 에 더했다. 모두 dev 도구 전용이다.
-    # elliptic — 패치판 >=6.6.2 가 npm 에 아직 없다 (최신 6.6.1). @storybook/nextjs 의
+    # elliptic (2026-11-26) — 패치판 >=6.6.2 가 npm 에 아직 없다 (최신 6.6.1). @storybook/nextjs 의
     # 브라우저 폴리필(crypto-browserify)이 문다. 지울 신호: npm view elliptic version 이 6.6.2 이상이면.
     - GHSA-848j-6mx2-7j84
-    # glob · minimatch — 패치가 다음 메이저(glob 14 · minimatch 11)에만 있다. jest 30 ·
-    # @nestjs/cli · eslint 가 glob 10/13 · minimatch 9/10 을 물어, override 로 메이저를 갈아끼우면
-    # 그 도구들의 API 가 깨질 수 있다. 테스트·빌드 도구 안에서만 돈다.
-    # 지울 신호: 이 두 줄을 지우고 `pnpm install && pnpm audit` 에 glob·minimatch 가 안 나오면.
-    - GHSA-3g3m-2fjr-6pw4
-    - GHSA-g3hv-75wg-m249
+    # domutils — 패치는 4.1.0 부터인데 (감사는 >=4.0.3 이라 적지만 그 판은 npm 에 없다)
+    # 4 로 올리면 css-select 4.3.0 이 깨진다
+    # (`adapter.isTag is not a function` — 2026-12-24 override 로 올려 보고 되돌렸다).
+    # renderkid 3.0.0 이 css-select ^4 · htmlparser2 ^6 을 물고, 그 둘이 domutils 2 를 문다.
+    # Storybook webpack 빌더의 html-webpack-plugin 이 오류를 예쁘게 찍을 때만 돈다 (dev 도구 전용).
+    # 지울 신호: `pnpm why -r domutils` 에 2.x 가 안 보이면 (빌더가 html-webpack-plugin ·
+    #   pretty-error 를 버리거나 renderkid 가 판을 올린 것이다).
+    - GHSA-42h4-gpjh-8xhf
+    - GHSA-67qx-9g9r-35qr
+    - GHSA-f3vc-4w2g-4762
+    - GHSA-5pwf-qwq7-cwxj
+    - GHSA-pvqx-4ghw-x6gp

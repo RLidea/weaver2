@@ -18,8 +18,15 @@ async function loginAsAdmin(page: Page) {
   await page.goto('/login');
   await page.getByLabel('이메일').fill(ADMIN_EMAIL);
   await page.getByLabel('비밀번호').fill(ADMIN_PASSWORD);
+  // 주소가 바뀐 것만으로는 화면이 준비된 게 아니다 — 보호 셸(헤더)은 그 뒤에 그려지고
+  // 첫 요청도 그때 나간다 (Next 16.5 에서 약 300ms). 그 사이에 쿠키를 건드리면 셸이 뜨자마자
+  // 세션이 죽어, 시험이 링크를 누르기도 전에 로그인 화면으로 넘어간다.
+  const shellReady = page.waitForResponse((res) =>
+    res.url().endsWith('/v1/notifications/unread-count'),
+  );
   await page.getByRole('button', { name: '로그인' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  await shellReady;
 }
 
 /** 액세스 토큰이 만료된 것처럼 — refresh_token 은 그대로 둔다 */
