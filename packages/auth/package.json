@@ -9,7 +9,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.9.2",
+    "@hookform/resolvers": "^7.0.26",
     "@weaver2/api-client": "workspace:*",
     "@weaver2/ui": "workspace:*",
     "react-hook-form": "^7.94.0",
