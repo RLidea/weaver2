@@ -100,7 +100,8 @@ auditConfig:
     # elliptic (2026-11-26) — 패치판 >=6.6.2 가 npm 에 아직 없다 (최신 6.6.1). @storybook/nextjs 의
     # 브라우저 폴리필(crypto-browserify)이 문다. 지울 신호: npm view elliptic version 이 6.6.2 이상이면.
     - GHSA-848j-6mx2-7j84
-    # domutils — 패치는 >=4.0.3 뿐인데 4 로 올리면 css-select 4.3.0 이 깨진다
+    # domutils — 패치는 4.1.0 부터인데 (감사는 >=4.0.3 이라 적지만 그 판은 npm 에 없다)
+    # 4 로 올리면 css-select 4.3.0 이 깨진다
     # (`adapter.isTag is not a function` — 2026-12-24 override 로 올려 보고 되돌렸다).
     # renderkid 3.0.0 이 css-select ^4 · htmlparser2 ^6 을 물고, 그 둘이 domutils 2 를 문다.
     # Storybook webpack 빌더의 html-webpack-plugin 이 오류를 예쁘게 찍을 때만 돈다 (dev 도구 전용).
