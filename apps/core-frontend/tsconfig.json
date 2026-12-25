@@ -39,6 +39,7 @@
     "**/*.stories.tsx",
     "src/stories/**",
     "e2e/**",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "../../libs/shared/src/**/*.spec.ts"
   ]
 }

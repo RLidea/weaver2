@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "module": "commonjs",
+    "moduleResolution": "bundler",
     "declaration": true,
     "removeComments": true,
     "emitDecoratorMetadata": true,
@@ -10,50 +11,52 @@
     "target": "ES2023",
     "sourceMap": true,
     "outDir": "./dist",
-    "baseUrl": "./",
+    "rootDir": "./",
     "incremental": true,
     "skipLibCheck": true,
+    "strict": false,
     "strictNullChecks": true,
     "forceConsistentCasingInFileNames": true,
     "noImplicitAny": true,
     "strictBindCallApply": true,
     "noFallthroughCasesInSwitch": false,
+    "types": ["node", "jest", "multer"],
     "paths": {
       "@weaver2/common": [
-        "libs/common/src"
+        "./libs/common/src"
       ],
       "@weaver2/common/*": [
-        "libs/common/src/*"
+        "./libs/common/src/*"
       ],
       "@weaver2/email": [
-        "libs/email/src"
+        "./libs/email/src"
       ],
       "@weaver2/email/*": [
-        "libs/email/src/*"
+        "./libs/email/src/*"
       ],
       "@weaver2/pagination": [
-        "libs/pagination/src"
+        "./libs/pagination/src"
       ],
       "@weaver2/pagination/*": [
-        "libs/pagination/src/*"
+        "./libs/pagination/src/*"
       ],
       "@weaver2/prisma": [
-        "libs/prisma/src"
+        "./libs/prisma/src"
       ],
       "@weaver2/prisma/*": [
-        "libs/prisma/src/*"
+        "./libs/prisma/src/*"
       ],
       "@weaver2/upload": [
-        "libs/upload/src"
+        "./libs/upload/src"
       ],
       "@weaver2/upload/*": [
-        "libs/upload/src/*"
+        "./libs/upload/src/*"
       ],
       "@weaver2/shared": [
-        "libs/shared/src"
+        "./libs/shared/src"
       ],
       "@weaver2/shared/*": [
-        "libs/shared/src/*"
+        "./libs/shared/src/*"
       ]
     }
   },
