@@ -58,7 +58,7 @@ Prisma 와 닿는 설정은 아래와 같음. 모든 값은 기준 커밋의 파
 | 클라이언트 생성물 | `libs/prisma/src/generated` 에 만들고 커밋하지 않음 | `apps/core-backend/prisma/schema/_config.prisma` · `.gitignore` |
 | 클라이언트를 꺼내는 곳 | 앱과 라이브러리는 `@weaver2/prisma` 한 곳에서만 들여옴 | `libs/prisma/src/client.ts` · `libs/prisma/src/index.ts` |
 | `PrismaService` | `PrismaClient` 를 상속하고 `PrismaPg` 어댑터로 연결 풀(최대 10 · 연결 제한 5초 · 유휴 300초)을 정함 | `libs/prisma/src/prisma.service.ts` |
-| 모듈 방식 | `module: commonjs` 이고 `moduleResolution` 과 `strict` 항목이 없음 | `tsconfig.json` |
+| 모듈 방식 | `module: commonjs` · `moduleResolution: bundler` 이고 `strict` 는 `false` (TypeScript 6 으로 올리며 적음) | `tsconfig.json` |
 | 빌드 | Nest CLI 가 webpack 으로 빌드하고 `@nestjs/swagger` 플러그인을 씀 | `nest-cli.json` |
 | Node · PostgreSQL | `engines.node` 는 `>=24.9.0`, `.nvmrc` 와 CI 는 24, PostgreSQL 은 16 | `package.json` · `.nvmrc` · `.github/workflows/ci.yml` · `docker-compose.yml` |
 | 시험 실행 | Jest 30 과 ts-jest 를 `--experimental-vm-modules` 옵션으로 돌림 | `package.json` 의 `test:core` · `apps/core-backend/jest.config.js` |
@@ -66,7 +66,7 @@ Prisma 와 닿는 설정은 아래와 같음. 모든 값은 기준 커밋의 파
 8 이 요구하는 환경과 견주면 맞는 것과 안 맞는 것이 갈림.
 
 - Node: 8 은 22 계열 22.18 이상 · 24 계열 24.11 이상 · 26 이상을 요구함 [SUPPORTED] [NPM] — 이 저장소의 `>=24.9.0` 은 24.9 와 24.10 을 허용하므로 `>=24.11.0` 으로 올려야 함
-- TypeScript: 5.9 이상을 요구함 [SUPPORTED] — 이 저장소는 `^5.9.3` 이라 맞음 (`package.json`)
+- TypeScript: 5.9 이상을 요구함 [SUPPORTED] — 이 저장소는 `^6.0.3` 이라 맞음 (`package.json`)
 - PostgreSQL: 15 이상을 요구함 [SUPPORTED] — 개발용 compose 와 CI 는 16 이라 맞음
 - 드라이버: `pg ^8.22.0` 과 `@types/pg ^8.20.0` 을 요구함 [NPM] — 이 저장소는 둘 다 `^8.23.1` 이라 맞음 (`package.json`)
 - `temporal-polyfill ^1.0.8` 을 함께 설치해야 함 [NPM] — 이 저장소에는 없음
@@ -147,8 +147,8 @@ Prisma 와 닿는 설정은 아래와 같음. 모든 값은 기준 커밋의 파
 
 이 저장소의 지금 설정과 부딪히는 자리는 아래와 같음.
 
-- `moduleResolution` 이 `node` 나 `node10` 이면 `@prisma/orm-*` 패키지를 찾지 못함 [INCR] 2.5 — 이 저장소 `tsconfig.json` 은 `module: commonjs` 에 `moduleResolution` 을 적지 않았고, 2026-12-25 조사는 이 설정을 반드시 바꿔야 한다고 판단함
-- 두 안내서는 사전 조건으로 TypeScript 의 `"strict": true` 를 적음 [INCR] [ONEPASS] — 이 저장소 `tsconfig.json` 에는 `strict` 가 없고 `strictNullChecks` · `noImplicitAny` · `strictBindCallApply` 만 켜져 있음
+- `moduleResolution` 이 `node` 나 `node10` 이면 `@prisma/orm-*` 패키지를 찾지 못함 [INCR] 2.5 — 이 저장소 `tsconfig.json` 은 TypeScript 6 으로 올리며 `moduleResolution: bundler` 가 되어 이 조건에서는 벗어남. `module` 은 아직 `commonjs` 라 위 표의 조합(`preserve` 와 `bundler`)과는 다르고, 이 조합에서 패키지가 찾아지는지는 확인하지 않음
+- 두 안내서는 사전 조건으로 TypeScript 의 `"strict": true` 를 적음 [INCR] [ONEPASS] — 이 저장소 `tsconfig.json` 은 `strict` 가 `false` 이고 `strictNullChecks` · `noImplicitAny` · `strictBindCallApply` 만 켜져 있음
 - `prisma orm init` 은 `tsconfig.json` 을 고쳐 쓰고 `"type": "module"` 을 더할 수 있음 — 문서는 CommonJS 프로젝트라면 되돌리라고 적음 [INIT] [SUPPORTED]
 - CLI 가 `.env` 를 스스로 읽지 않는 점은 7 과 같음 [ONEPASS] 1.1 — 이 저장소 `prisma.config.ts` 는 이미 직접 읽음
 - `⚠` 판을 고정하지 않은 `npm install prisma` 나 `npx prisma` 는 이제 8 의 CLI 를 받고, 그 CLI 에는 `generate` · `migrate dev` · `db push` 가 없음 [STATUS] — `package.json` 의 `db:*` 스크립트와 CI 는 7.10.1 로 고정된 `prisma` 를 쓰지만, 운영용 compose 는 「지금」 절에 적은 대로 고정돼 있지 않음

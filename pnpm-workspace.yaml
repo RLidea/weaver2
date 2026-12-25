@@ -47,6 +47,8 @@ overrides:
   # packages/* 가 peer 로만 받는 next 는 앱과 다른 @types/node 조합으로 따로 잠겨,
   # 앱의 next 를 올려도 낡은 판(16.3.5 · sharp 0.35.4)이 락파일에 남는다 (2026-10-09 실측).
   # `pnpm update -r --depth Infinity next sharp` 로도 안 내려왔다.
+  # 2026-12-25: 앱과 루트의 @types/node 를 같은 판(26)으로 맞춰 락파일의 next 가 하나로 줄었다 —
+  #   따로 잠기던 원인은 사라졌고, 아래 두 줄은 보안 바닥으로 남긴다.
   # 지울 신호: 이 두 줄을 지우고 `pnpm install && pnpm audit --prod` 에 next·sharp 가 안 나오면.
   # 2026-11-26: 16.3.8 에 critical(GHSA-2464-fhr4-w9xw 등) — 바닥을 16.4.6 으로 올렸다.
   # 2026-12-24: 16.5.2 가 보안 배포다 — high 5 · moderate 3 (GHSA-4f2j-f7g9-g3gf ·

@@ -30,10 +30,7 @@ describe('AppleOAuthProvider', () => {
   const appleKey = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const otherKey = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const ecKey = generateKeyPairSync('ec', { namedCurve: 'P-256' });
-  const ecPem = ecKey.privateKey.export({
-    type: 'pkcs8',
-    format: 'pem',
-  }) as string;
+  const ecPem = ecKey.privateKey.export({ type: 'pkcs8', format: 'pem' });
   const jwk = { ...appleKey.publicKey.export({ format: 'jwk' }), kid: 'k1' };
 
   let env: Record<string, string | undefined>;

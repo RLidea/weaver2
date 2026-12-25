@@ -297,7 +297,7 @@ A안을 고르면 「다시 검토할 조건」을 함께 정해야 함. 후보�
 
 B안과 C안에 똑같이 드는 일도 있음.
 
-- `tsconfig.json` 의 `module` · `moduleResolution` 을 바꾸고 `resolveJsonModule` 을 더함 [INCR] 2.5
+- `tsconfig.json` 의 `module` 을 바꾸고 `resolveJsonModule` 을 더함 [INCR] 2.5 — `moduleResolution` 은 TypeScript 6 으로 올리며 이미 `bundler` 임
 - `engines.node` 를 `>=24.11.0` 으로 올리고 `temporal-polyfill` 을 설치함
 - `PrismaService` 를 상속이 아닌 다른 모양으로 다시 만듦 (`libs/prisma/src/prisma.service.ts`)
 - 예외 필터를 `sqlState` 기준으로 다시 씀 (`libs/common/src/global/exception-filter/prisma-exception.filter.ts`)

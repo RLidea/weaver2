@@ -1,7 +1,7 @@
 /* eslint-disable */
 import helmet from 'helmet';
 import { INestApplication, Logger } from '@nestjs/common';
-import { doubleCsrf } from 'csrf-csrf';
+import { doubleCsrf, type DoubleCsrfUtilities } from 'csrf-csrf';
 import * as process from 'process';
 import { Request, Response, NextFunction } from 'express';
 
@@ -15,7 +15,7 @@ import { Request, Response, NextFunction } from 'express';
  * `csurf@1.11.0`이 2022년부터 deprecated되어 더 이상 보안 패치가 들어오지
  * 않으므로 `csrf-csrf`(double-submit)로 교체했다.
  */
-export const csrfHandler = doubleCsrf({
+export const csrfHandler: DoubleCsrfUtilities = doubleCsrf({
   getSecret: () =>
     process.env.CSRF_SECRET ??
     process.env.JWT_SECRET ??

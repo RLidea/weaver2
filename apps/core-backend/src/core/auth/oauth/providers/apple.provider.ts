@@ -2,10 +2,10 @@ import { readFileSync } from 'fs';
 import {
   createPrivateKey,
   createPublicKey,
-  JsonWebKey,
   KeyObject,
   sign,
   verify,
+  webcrypto,
 } from 'crypto';
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -34,7 +34,7 @@ interface AppleTokenResponse {
   id_token?: string;
 }
 
-interface AppleJwk extends JsonWebKey {
+interface AppleJwk extends webcrypto.JsonWebKey {
   kid: string;
 }
 
