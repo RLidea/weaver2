@@ -30,13 +30,18 @@ services:
       args:
         APP_NAME: ${DOCKER_APP_TARGET:-core}
     restart: always
+    # 마이그레이션을 적용한 뒤 앱을 띄운다. prisma 는 이미지에 든 것(잠금 파일의 판)을 쓴다 —
+    # npx 로 부르면 판이 고정되지 않고, 컨테이너가 뜰 때마다 레지스트리에 기댄다.
     command: >
       sh -c "
-        npx prisma migrate deploy &&
-        node dist/apps/${DOCKER_APP_TARGET:-core}/main
+        ./node_modules/.bin/prisma migrate deploy &&
+        node dist/apps/${DOCKER_APP_TARGET:-core}-backend/main
       "
     environment:
       NODE_ENV: production
+      # 컨테이너 안에서 앱이 듣는 포트 — 아래 ports 와 이미지의 헬스 검사가 3000 을 본다.
+      # env_file 의 PORT(로컬 개발 값)를 덮는다.
+      PORT: 3000
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
     env_file:
       - apps/core-backend/.env

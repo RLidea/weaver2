@@ -39,6 +39,8 @@ services:
       "
     environment:
       NODE_ENV: development
+      # 컨테이너 안에서 앱이 듣는 포트 — 아래 ports 가 3000 을 본다. env_file 의 PORT(4000)를 덮는다.
+      PORT: 3000
       DATABASE_URL: postgresql://${DB_USER:-weaver}:${DB_PASSWORD:-weaver1234}@db:5432/${DB_NAME:-weaver2}
     env_file:
       - apps/core-backend/.env
