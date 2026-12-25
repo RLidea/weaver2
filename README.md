@@ -339,9 +339,16 @@ pnpm --filter core-frontend e2e:ui         # Playwright UI 모드 (시나리오 
 # 개발 환경 (PostgreSQL + 앱)
 docker-compose up -d
 
-# 프로덕션
-docker-compose -f docker-compose.prod.yml up -d
+# 프로덕션 — DB_USER · DB_PASSWORD · DB_NAME 과 바깥 포트(PORT)를 이 파일에서 읽는다
+docker-compose --env-file apps/core-backend/.env -f docker-compose.prod.yml up -d
 ```
+
+- `apps/core-backend/.env` 의 `JWT_SECRET` 이 비어 있으면 앱이 뜨지 않는다 (예시 파일은 비워 두었다).
+- 컨테이너가 뜰 때 `prisma migrate deploy` 로 마이그레이션을 적용한다. 시드는 넣지 않는다.
+- 앱은 컨테이너 안에서 3000 을 듣는다. 헬스 주소는 `/v1/health/ready` (준비) · `/v1/health/live` (생존).
+- `DB_PASSWORD` 는 접속 주소에 그대로 들어간다. `/` · `#` · `@` 같은 글자는 피한다.
+- 앱 이름(`DOCKER_APP_TARGET`, 기본 `core`)은 `apps/<이름>-backend` 폴더와 `build:<이름>` · `dev:<이름>` 스크립트를 가리킨다.
+  다른 앱을 더하면 `prisma.config.ts` 와 compose 의 `env_file` 경로도 그 앱에 맞춘다 (지금은 `apps/core-backend` 로 적혀 있다).
 
 ---
 

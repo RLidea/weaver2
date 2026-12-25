@@ -1,5 +1,6 @@
 # Dependencies
 node_modules
+**/node_modules
 .pnpm-store
 
 # Build output
@@ -12,9 +13,12 @@ coverage
 .git
 .gitignore
 
-# Environment files
+# Environment files — 하위 폴더의 것도 뺀다. 빼지 않으면 `COPY . .` 가 비밀값이 든
+# apps/core-backend/.env 를 빌드 단계 이미지와 빌드 캐시에 복사한다.
 .env
 .env.*.local
+**/.env*
+!**/.env.example
 
 # IDE
 .idea
@@ -49,6 +53,9 @@ docs
 # Temp
 .temp
 .tmp
+
+# 로컬에 올린 파일 (운영은 볼륨으로 붙인다)
+uploads
 
 # Docker
 Dockerfile
