@@ -358,13 +358,14 @@ docker-compose --env-file apps/core-backend/.env -f docker-compose.prod.yml up -
 
 | 워크플로우 | 트리거 | 역할 |
 |----------|--------|------|
-| `ci.yml` | PR / main push / 수동 | install → secret-files / lint / unit / integration / backend build / web build / prisma check → `CI success` 단일 게이트 |
-| `security.yml` | 매주 월 09:00 KST / 수동 / 의존성 PR | `pnpm audit --audit-level=high`, 발견 시 자동 Issue 생성 + PR fail |
+| `ci.yml` | dev push / main 으로 가는 PR / 수동 | 빠른 검사(secret-files · lint · openapi · prisma · unit) + 빌드(backend · web). main 으로 가는 PR 에서는 integration · e2e(Playwright) · docker(운영 이미지를 짓고 compose 로 띄워 헬스 확인)가 더 돈다 → `CI success` 단일 게이트 |
+| `security.yml` | 매주 월 09:00 KST / 수동 / 의존성 PR | `scripts/audit-gate.mjs` — PR 은 high 부터 fail, 주간 감사는 moderate 부터 자동 Issue 생성 |
 | `pr-checks.yml` | PR 이벤트 | Conventional Commits 제목 검사, 경로별 자동 라벨, 500줄 이상 PR 경고 |
-| `codeql.yml` | PR / main push / 매주 월 14:00 KST / 수동 | GitHub CodeQL 정적 분석 (security-extended 쿼리) |
+| `codeql.yml` | PR / main · dev push / 매주 월 14:00 KST / 수동 | GitHub CodeQL 정적 분석 (security-extended 쿼리) |
 
 **설계 포인트**:
 - `ci-success` 단일 aggregator job — Branch protection에서 이 하나만 require하면 충분.
+- 무거운 잡(integration · e2e · docker)은 main 으로 가는 PR 에서만 돈다 — dev push 의 초록은 이 셋을 건너뛴 결과다.
 - `HUSKY=0` + `--ignore-scripts` + 명시적 `prisma generate` — pnpm v11의 `approve-builds` 프롬프트와 husky postinstall 노이즈 회피.
 - Postgres 16 service container + healthcheck로 integration test 격리.
 - `concurrency.cancel-in-progress` — 동일 PR 새 push 시 진행 중 run 자동 취소.
