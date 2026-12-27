@@ -113,7 +113,7 @@ export class AnalyticsSchedulerService {
 
     const dailyTrends = this.formatDailyTrends(dailyStats);
     const dailyAvgViews = totalPageViews / new Date(year, month, 0).getDate();
-    const peakDailyViews = Math.max(...Object.values(dailyTrends));
+    const peakDailyViews = Math.max(0, ...Object.values(dailyTrends));
 
     // 월간 리포트 저장
     await this.prisma.monthlyAnalyticsReport.create({
@@ -136,11 +136,11 @@ export class AnalyticsSchedulerService {
       Array<{ date: string; count: bigint }>
     >`
       SELECT 
-        DATE(created_at) as date,
+        to_char("createdAt", 'YYYY-MM-DD') as date,
         COUNT(*) as count
-      FROM "PageView"
-      WHERE created_at >= ${startDate} AND created_at <= ${endDate}
-      GROUP BY DATE(created_at)
+      FROM page_views
+      WHERE "createdAt" >= ${startDate} AND "createdAt" <= ${endDate}
+      GROUP BY 1
       ORDER BY date
     `;
 

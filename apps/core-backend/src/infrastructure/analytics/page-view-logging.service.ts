@@ -52,11 +52,11 @@ export class PageViewLoggingService {
         Array<{ date: string; views: bigint }>
       >`
         SELECT 
-          DATE(created_at) as date,
+          to_char("createdAt", 'YYYY-MM-DD') as date,
           COUNT(*) as views
-        FROM "PageView"
-        WHERE created_at >= ${startDate}
-        GROUP BY DATE(created_at)
+        FROM page_views
+        WHERE "createdAt" >= ${startDate}
+        GROUP BY 1
         ORDER BY date
       `;
 

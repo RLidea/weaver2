@@ -29,6 +29,7 @@ describe('classifyReferrer', () => {
   it.each([
     'https://l.facebook.com/l.php',
     'https://x.com/someone/status/1',
+    'https://t.co/abc',
     'https://twitter.com/someone',
     'https://www.instagram.com/',
     'https://www.linkedin.com/',

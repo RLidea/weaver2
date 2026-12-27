@@ -16,6 +16,7 @@ const SOCIAL_DOMAINS = [
   'facebook.com',
   'twitter.com',
   'x.com',
+  't.co', // X 의 링크 단축 주소
   'instagram.com',
   'linkedin.com',
   'youtube.com',
