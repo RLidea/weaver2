@@ -16,6 +16,7 @@ import { PageViewLoggingService } from '../../src/infrastructure/analytics/page-
 const YEAR = 1999;
 const VISITED_MONTH = 2;
 const EMPTY_MONTH = 4;
+const BOUNDARY_MONTH = 7;
 const PAGE_URL = `/integration-analytics-${Date.now()}`;
 
 describe('방문 집계 (Integration)', () => {
@@ -25,7 +26,10 @@ describe('방문 집계 (Integration)', () => {
   async function cleanup() {
     await prisma.pageView.deleteMany({ where: { pageUrl: PAGE_URL } });
     await prisma.monthlyAnalyticsReport.deleteMany({
-      where: { year: YEAR, month: { in: [VISITED_MONTH, EMPTY_MONTH] } },
+      where: {
+        year: YEAR,
+        month: { in: [VISITED_MONTH, EMPTY_MONTH, BOUNDARY_MONTH] },
+      },
     });
   }
 
@@ -73,6 +77,25 @@ describe('방문 집계 (Integration)', () => {
       social: 0,
       referral: 1,
     });
+  });
+
+  it('서버 시간대의 첫날 새벽과 마지막 순간을 그 달의 날짜로 센다', async () => {
+    await prisma.pageView.createMany({
+      data: [
+        new Date(YEAR, 5, 30, 23, 59, 59, 999),
+        new Date(YEAR, 6, 1, 0, 0, 0),
+        new Date(YEAR, 6, 31, 23, 59, 59, 999),
+        new Date(YEAR, 7, 1, 0, 0, 0),
+      ].map((createdAt) => ({ createdAt, pageUrl: PAGE_URL })),
+    });
+
+    await createReport(YEAR, BOUNDARY_MONTH);
+
+    const report = await prisma.monthlyAnalyticsReport.findUniqueOrThrow({
+      where: { year_month: { year: YEAR, month: BOUNDARY_MONTH } },
+    });
+    expect(report.totalPageViews).toBe(2);
+    expect(report.dailyTrends).toEqual({ '1999-07-01': 1, '1999-07-31': 1 });
   });
 
   it('방문이 없던 달도 0 으로 저장한다', async () => {

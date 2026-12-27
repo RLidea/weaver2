@@ -50,7 +50,7 @@ export class AnalyticsSchedulerService {
   private async createMonthlyAnalyticsReport(year: number, month: number) {
     // 해당 월의 시작과 끝 날짜
     const startDate = new Date(year, month - 1, 1);
-    const endDate = new Date(year, month, 0, 23, 59, 59);
+    const endDate = new Date(year, month, 0, 23, 59, 59, 999);
 
     // 이미 리포트가 존재하는지 확인
     const existingReport = await this.prisma.monthlyAnalyticsReport.findUnique({
@@ -132,11 +132,18 @@ export class AnalyticsSchedulerService {
   }
 
   private async getDailyStats(startDate: Date, endDate: Date) {
+    // createdAt 은 UTC 로 저장된다. 달의 범위를 서버 시간대로 자르므로 날짜도 같은 시간대로 묶는다
+    // (TZ 가 'KST-9' 같은 꼴이면 Node 가 이름을 주지 않는다 — 그때는 UTC 로 묶는다)
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
+
     const result = await this.prisma.$queryRaw<
       Array<{ date: string; count: bigint }>
     >`
       SELECT 
-        to_char("createdAt", 'YYYY-MM-DD') as date,
+        to_char(
+          "createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${timeZone}::text,
+          'YYYY-MM-DD'
+        ) as date,
         COUNT(*) as count
       FROM page_views
       WHERE "createdAt" >= ${startDate} AND "createdAt" <= ${endDate}
@@ -207,6 +214,8 @@ export class AnalyticsSchedulerService {
   private async cleanupOldPageViewLogs() {
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    // 하루 단위로 자른다 — 시각까지 재면 31일의 정리가 그달 1일 새벽을 리포트 전에 지운다
+    thirtyDaysAgo.setHours(0, 0, 0, 0);
 
     const deleteResult = await this.prisma.pageView.deleteMany({
       where: {
