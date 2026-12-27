@@ -1,6 +1,6 @@
 # Prisma 8 이전 검토 — 논거
 
-- **날짜**: 2026-12-25
+- **날짜**: 2026-12-25 (2026-12-26 사전 시험 기록을 더함)
 - **명세 파일**: [`2026-12-25-prisma-8-migration-design.md`](2026-12-25-prisma-8-migration-design.md) — 결정 · 작업 순서 · 열린 질문
 - **담은 것**: 저장소 측정값 · 손으로 쓴 SQL · 트랜잭션 제한 시간의 근거 · 세 안의 비교 · 권고의 이유 · 고친 주장 · 출처 주소
 - **기준**: `dev` 가지 `82ea75a` · Prisma 7.10.1 · 바깥 사실은 2026-12-25 조사(그날 공식 문서와 npm 레지스트리를 읽은 것)
@@ -192,7 +192,7 @@ some 등             : \b(some|every|none)\s*:\s*\{
 | 개발용 compose | 2줄 | `docker-compose.yml` 36~37번째 줄(`pnpm db:migrate` · `pnpm db:seed`) |
 | 운영용 compose | 1줄 | `docker-compose.prod.yml` 35번째 줄(`npx prisma migrate deploy`) |
 
-운영용 compose 의 명령은 판을 적지 않았음. 운영 이미지는 `pnpm install --frozen-lockfile --prod` 로 만들고(`Dockerfile` 62번째 줄) `prisma` 는 `package.json` 의 devDependencies 에 있으므로, 이미지 안에는 `prisma` 가 없을 것으로 보임. 그러면 `npx prisma` 는 그때의 최신 판을 내려받는데 지금 최신 판은 8.0.1 이고 [NPM], 8 의 CLI 는 `migrate deploy` 를 받지 않음 [COMING]. 그래서 이 명령이 실패할 것으로 「추정」함 — 컨테이너를 만들어 돌려 보지는 않았음.
+운영용 compose 의 명령은 그 뒤 `a92bb7b` 에서 이미지에 든 `./node_modules/.bin/prisma` 를 부르도록 고쳐, 이제 잠금 파일의 7 을 씀.
 
 ```text
 모델          : ^model \w+
@@ -204,7 +204,7 @@ Json 칸       : ^\s+\w+\s+Json\??
 
 - 마지막 패턴은 스키마 파일 10개를 훑어 0건임 — 이 가운데 8 은 `view` 블록을 읽지 못하고, `@db.Date` · `@db.Time` · `@db.Timetz` 는 `Date` 객체가 아닌 문자열로 읽으며, `@db.Citext` 는 확장 패키지가 따로 필요하고, `Decimal` 은 BigNumber 로 바뀜 [CONFIG] [ONEPASS] 2.1 [COMING]
 - 측정값은 정규식으로 센 것임 — 모델 접근을 변수에 담아 부르거나 동적으로 접근하는 호출은 빠짐
-- `⚠` `undefined` 가 들어갈 수 있는 동적 필터는 세지 않았음 — where 절을 하나씩 읽어야 알 수 있고, 2026-12-25 조사는 이것이 가장 큰 숨은 위험일 것으로 「추정」함
+- `undefined` 가 들어갈 수 있는 필터는 2026-12-26 에 컴파일러로 찾아 9곳으로 가렸음 — 「사전 시험 기록」 절의 목록
 
 ## 손으로 쓴 SQL — 마이그레이션 16개에서 센 것
 
@@ -222,8 +222,8 @@ Json 칸       : ^\s+\w+\s+Json\??
 
 - `20261019000000_add_two_factor_disabled_template` 의 `INSERT` 1개는 이메일 템플릿 한 줄을 넣는 문장이라 새 DB 에도 필요함 — 그 파일의 주석이 배포 때 시드를 돌리지 않아서 마이그레이션으로 넣는 것이라고 적음
 - 나머지 14개는 옛 표의 행을 새 표로 옮기거나 이미 있는 값을 고치거나 지우는 문장이라, 빈 DB 에서는 할 일이 없을 것으로 「추정」함 — 문장의 첫 줄과 대상 표만 보고 판단했음
-- 이미 있는 DB 는 `db sign` 이 표를 바꾸지 않으므로 [ONEPASS] 2.3, 손으로 쓴 SQL 이 만든 색인과 제약이 그대로 남을 것으로 「추정」함
-- 기준 마이그레이션은 계약에 있는 표 · 색인 · 외래 키를 만듦 [ONEPASS] 3.1 — 7 스키마 문법으로는 위 색인과 CHECK 를 적을 수 없으므로, 기준 마이그레이션으로 처음부터 만드는 DB 에서는 빠질 것으로 「추정」함
+- 이미 있는 DB 는 `db sign` 이 표를 바꾸지 않으므로 [ONEPASS] 2.3, 손으로 쓴 SQL 이 만든 색인과 제약이 그대로 남음(2026-12-26 에 확인함)
+- 기준 마이그레이션은 계약에 있는 표 · 색인 · 외래 키를 만듦 [ONEPASS] 3.1 — 7 스키마 문법으로는 위 색인과 CHECK 를 적을 수 없으므로, 기준 마이그레이션으로 처음부터 만드는 DB 에서는 빠짐(2026-12-26 에 확인함)
 
 ## 트랜잭션 제한 시간 — 7 의 기본 5초가 8 에는 없음
 
@@ -234,6 +234,75 @@ Json 칸       : ^\s+\w+\s+Json\??
 - 이 저장소: `$transaction` 을 쓰면서 `timeout` · `maxWait` · `isolationLevel` 키를 적은 파일을 `apps/core-backend` 와 `libs` 에서 찾으면 시험 파일 1개(`apps/core-backend/test/integration/login-under-lock.integration.spec.ts`, 10초)뿐임 — 앱 코드의 콜백 형태 트랜잭션(원본 20개 파일 29회)은 모두 7 의 기본 5초에 기대고 있음
 - 그래서 8 로 옮기면서 아무것도 정하지 않으면, 지금은 5초에서 끊기던 트랜잭션이 끊기지 않게 됨 — 8 클라이언트의 `transactionOptions.timeout` 으로 기본값을 정할 수 있음 [TX]
 
+## 사전 시험 기록 — 2026-12-26, `4d29a3f` 에서 8.0.1
+
+다시 돌릴 때 그대로 쓸 수 있게 설정과 명령을 남김. 시험에 쓴 가지와 DB 는 버렸음.
+
+### 설치와 설정
+
+```bash
+git mv prisma.config.ts prisma7.config.ts          # import 를 '@prisma/prisma7/config' 로 고침
+pnpm remove -w prisma
+pnpm add -wD prisma@8.0.1 @prisma/prisma7@7.10.1   # 7 의 명령은 prisma7 이 됨
+pnpm add -w @prisma/orm-{postgres,framework,family-sql,target-postgres,toolchain}@8.0.1 temporal-polyfill
+```
+
+새 `prisma.config.ts` 의 알맹이는 아래와 같음. 능력 목록은 CI 에 맞춰 `postgres16` 을 썼음.
+
+```ts
+definePrismaConfig({
+  orm: defineConfig({
+    contract: prisma7Schema('apps/core-backend/prisma/schema', {
+      requiredCapabilities: [...postgres16, ...postgresDriver],
+    }),
+    output: 'libs/prisma/src/generated8',
+    db: { connection: process.env['DATABASE_URL'] },
+    migrations: { dir: 'apps/core-backend/prisma/migrations8' },
+  }),
+});
+```
+
+8 계약은 아래 순서로 만들었음. `infer` 만 쓰면 모델 이름이 `File` 에서 `Files` 로 바뀌므로 두 명령의 결과를 합침.
+
+```bash
+prisma contract print --output contract.prisma                      # 모델 이름 37개가 그대로임
+prisma contract infer --db "$DATABASE_URL" --output inferred.prisma # @@check 12줄 · @@index(expression:) 2줄을 옮겨 적음
+prisma contract emit && prisma db sign && prisma db verify --strict
+prisma migration plan --name baseline && prisma db migrate --db "$EMPTY_DB_URL"
+```
+
+- `map:` 과 SQL 본문을 함께 적은 줄에는 `PN_EXACT_NAME_BODY_COMPARISON` 경고가 남음 — `infer` 가 뽑은 글자를 그대로 두면 비교가 맞고, 손으로 고치면 어긋날 수 있다는 뜻임
+- `migration.ts` 를 고친 뒤에는 `node <폴더>/migration.ts` 로 `ops.json` 을 다시 만들어야 함 [EDIT]
+
+### `undefined` 가 필터에 들어갈 수 있는 자리 — 9곳
+
+7 의 `strictUndefinedChecks` 를 켜고 `--exactOptionalPropertyTypes` 로 형 검사해 나온 오류 79줄을 보고, 필터로 보이는 자리는 코드를 열어 가렸음. 나머지 70건은 필터가 아니라 DTO · 쓰는 값 · 다른 라이브러리의 옵션이거나 같은 자리에서 따라 나온 오류임. 줄 번호는 `4d29a3f` 기준임.
+
+| 파일 (`apps/core-backend/src` 아래) | 줄 | 8 에서 할 일 |
+|---|---|---|
+| `core/auth/api-token/repositories/find-api-tokens.query.ts` | 12 | `userId` 가 있을 때만 `where` 를 붙임 |
+| `system/admin/api/services/admin-analytics.api.service.ts` | 74 · 94 · 112 · 395 · 411 · 448 | `from` 이 있을 때만 `createdAt` 조건을 붙임 — 안쪽 `lte` 도 `to` 가 없으면 뺌 |
+| `features/board/repositories/emoji.repository.ts` | 11 | 조건 전체가 없을 수 있음 — `where` 호출을 건너뜀 |
+| `system/admin/api/services/admin-permission.api.service.ts` | 454 | 위와 같음 |
+
+### P2025 에 기대는 자리
+
+없는 행을 `update` · `delete` 하면 지금은 `libs/common/src/global/exception-filter/prisma-exception.filter.ts` 가 P2025 를 404 로 바꿈. 앱 코드가 P2025 를 직접 잡는 곳은 `P20[0-9]{2}` 로 훑어 0곳임. 8 에서는 오류가 나지 않으므로 「모델 질의 호출」 절의 `update` 41회와 `delete` 10회가 모두 확인 대상임.
+
+- 결과를 그대로 돌려주는 함수는 타입에 null 이 생겨 컴파일러가 알려 줌 — `core/terms` 의 수정이 그랬음
+- `⚠` 결과를 쓰지 않는 자리(`await prisma.x.delete(…)` 로 끝나는 줄)는 컴파일러도 알려 주지 않아, 404 대신 성공으로 응답하게 됨
+- 아래 명령으로 그 자리를 찾음 — 49줄이 나오고, 모델 이름과 함수 사이에서 줄을 바꾼 호출은 빠짐
+
+```bash
+git grep -nE '\.(update|delete)\(\{' -- 'apps/core-backend/src/*.ts' 'libs/*.ts' ':!*.spec.ts'
+```
+
+P2002 를 직접 잡는 곳은 넷임. 8 에서는 `sqlState === '23505'` 로 바꿈.
+
+- `core/auth/oidc/oidc-subject.service.ts` 20 · `core/auth/oidc/backchannel-logout.service.ts` 37
+- `core/user/services/email-change.service.ts` 105 · `features/board/services/reaction.service.ts` 127
+- P2003 을 잡는 곳은 `libs/upload/src/repositories/delete-file.command.ts` 34 하나임
+
 ## 선택지 — 세 안의 비용과 위험
 
 고를 수 있는 안은 셋임. 비용은 날짜가 아니라 「영향 범위」 절의 측정값으로 적었음.
@@ -241,7 +310,7 @@ Json 칸       : ^\s+\w+\s+Json\??
 | 안 | 내용 | 따르는 공식 안내 |
 |---|---|---|
 | A안 「7 유지」 | 다시 검토할 조건을 정해 두고 그때까지 7.10.x 를 계속 씀 | 7 의 지원 기한 [STATUS] [POLICY] |
-| B안 「함께 두고 조금씩 옮기기」 | 7 과 8 을 한 앱에 함께 설치하고 모듈 단위로 옮긴 뒤 7 을 뺌 | [INCR] · 예제 저장소 [EXAMPLE] |
+| B안 「함께 두고 조금씩 옮기기」 | 7 과 8 을 한 앱에 함께 설치하고 나눠 옮긴 뒤 7 을 뺌 | [INCR] · 예제 저장소 [EXAMPLE] |
 | C안 「한 번에 옮기기」 | 가지 하나에서 설정 · 마이그레이션 · 모든 질의를 한꺼번에 바꿈 | [ONEPASS] |
 
 ### A안 — 7 유지
@@ -250,8 +319,8 @@ Json 칸       : ^\s+\w+\s+Json\??
 
 | 구분 | 내용 |
 |---|---|
-| 비용 | 질의 코드 변경 없음 — 조건을 지켜보는 일과, 판을 적지 않은 운영용 compose 명령을 확인하는 일이 남음 |
-| 얻는 것 | 8.0.1 은 게시된 지 사흘 된 판이라 [REL], 기다리는 동안 8 에 빠진 기능과 문서가 채워질 수 있음(「추정」) |
+| 비용 | 질의 코드 변경 없음 — 조건을 지켜보는 일이 남음 |
+| 얻는 것 | 8.0.1 은 2026-12-22 에 나온 판이라 [REL], 기다리는 동안 8 에 빠진 기능과 문서가 채워질 수 있음(「추정」) |
 | 위험 1 | 7.x 수정은 2028-06-22 에 끝남 [STATUS] [POLICY] — 그 전에 옮기기를 마쳐야 함 |
 | 위험 2 | 기다리는 동안 이 저장소와 파생 프로젝트의 Prisma 코드가 늘어 옮길 양이 커짐(「추정」 — 파생 프로젝트의 수와 늘어나는 속도는 재지 않았음) |
 | 위험 3 | 7 이 받는다고 적힌 것은 버그 · 보안 수정임 [STATUS] — 새 기능은 받지 못할 것으로 「추정」함 |
@@ -268,18 +337,18 @@ A안을 고르면 「다시 검토할 조건」을 함께 정해야 함. 후보�
 
 ### B안 — 함께 두고 조금씩 옮기기
 
-7 의 CLI 와 설정에 다른 이름을 주어 8 과 한 앱에 함께 설치하고, 모듈 하나씩 8 로 옮기는 안임. 다 옮긴 뒤에 7 을 뺌.
+7 의 CLI 와 설정에 다른 이름을 주어 8 과 한 앱에 함께 설치하고, 트랜잭션으로 묶인 묶음마다 8 로 옮기는 안임. 다 옮긴 뒤에 7 을 뺌.
 
 | 구분 | 내용 |
 |---|---|
 | 비용 1 | 옮기는 동안 CLI 2개(`prisma7` · `prisma`) · 설정 파일 2개(`prisma7.config.ts` · `prisma.config.ts`) · 생성물 2벌을 함께 관리함 [INCR] 2.2 |
-| 비용 2 | 원본 221개 · 시험 50개 파일을 모듈 단위로 나눠 옮김 — 큰 모듈은 `core/auth` 64개 · `features/board` 45개임 |
+| 비용 2 | 원본 221개 · 시험 50개 파일을 나눠 옮김 — 큰 모듈은 `core/auth` 64개 · `features/board` 45개임 |
 | 비용 3 | 옮기는 동안 스키마를 바꾸면 `prisma7 migrate dev` 뒤에 `prisma contract emit` 을 매번 함께 돌려야 함 [INCR] 3.3 |
 | 얻는 것 1 | 단계가 끝날 때마다 앱이 돌고, 단계 사이에서 얼마든지 멈출 수 있음 [INCR] |
-| 얻는 것 2 | 모듈 하나를 옮긴 변경만 되돌릴 수 있고, 변경 하나의 크기가 작아 검토하기 쉬움 |
+| 얻는 것 2 | 묶음 하나를 옮긴 변경만 되돌릴 수 있고, 변경 하나의 크기가 작아 검토하기 쉬움 |
 | 위험 1 | 7 과 8 이 섞인 상태가 길어지고, 그동안 이 저장소를 받아 간 파생 프로젝트는 섞인 상태를 물려받음 |
-| 위험 2 | 「추정」 두 클라이언트가 연결 풀을 따로 가져 프로세스 하나의 연결 수 상한이 늘고, 한 트랜잭션에 7 질의와 8 질의를 함께 담지 못할 것으로 보임 |
-| 위험 3 | `Prisma.TransactionClient` 를 인자로 주고받는 파일이 51개라, 한 트랜잭션에 묶인 파일들은 한꺼번에 옮겨야 할 수 있음(「추정」) |
+| 위험 2 | 한 트랜잭션에 7 질의와 8 질의를 함께 담지 못함(확인함) — 두 클라이언트가 연결 풀을 따로 가져 프로세스 하나의 연결 수 상한도 늘 것으로 「추정」함 |
+| 위험 3 | `Prisma.TransactionClient` 를 인자로 주고받는 파일이 51개라, 한 트랜잭션에 묶인 파일들은 한꺼번에 옮겨야 함 |
 
 ### C안 — 한 번에 옮기기
 
@@ -297,8 +366,7 @@ A안을 고르면 「다시 검토할 조건」을 함께 정해야 함. 후보�
 
 B안과 C안에 똑같이 드는 일도 있음.
 
-- `tsconfig.json` 의 `module` 을 바꾸고 `resolveJsonModule` 을 더함 [INCR] 2.5 — `moduleResolution` 은 TypeScript 6 으로 올리며 이미 `bundler` 임
-- `engines.node` 를 `>=24.11.0` 으로 올리고 `temporal-polyfill` 을 설치함
+- `temporal-polyfill` 을 설치함 — `tsconfig.json` 은 바꿀 필요가 없었고 `engines.node` 는 미리 올렸음
 - `PrismaService` 를 상속이 아닌 다른 모양으로 다시 만듦 (`libs/prisma/src/prisma.service.ts`)
 - 예외 필터를 `sqlState` 기준으로 다시 씀 (`libs/common/src/global/exception-filter/prisma-exception.filter.ts`)
 - 마이그레이션을 8 이 맡게 하고 손으로 쓴 SQL 을 옮김
@@ -306,16 +374,15 @@ B안과 C안에 똑같이 드는 일도 있음.
 - 8 클라이언트에 트랜잭션 제한 시간을 직접 정함
 - 파생 프로젝트가 따라 할 안내 문서를 씀
 
-## 권고의 이유 — 급하지 않고, 돌려 본 것이 없고, 파생 프로젝트로 퍼지기 때문
+## 권고의 이유 — 되는 것은 확인했으나, 보안 권고가 걸리고 급하지 않기 때문
 
-명세 파일의 권고는 「지금은 A안, 사전 시험을 먼저 하고, 옮길 때는 B안」임. 이유는 아래와 같음.
+명세 파일의 권고는 「지금은 A안, 조건이 풀리면 B안」임. 이유는 아래와 같음.
 
 - 급하지 않음 — 7.x 수정이 2028-06-22 까지 나오므로 오늘부터 약 18개월이 남아 있음 [STATUS]
-- 8.0.1 은 게시 사흘째이고, 얼마나 안정적인지는 살펴보지 않았음 [REL]
-- 이 저장소에서 8 이 빌드 · 시험 · 마이그레이션을 통과하는지 아무것도 돌려 보지 않았음 — 명세 파일 「사전 시험」 절의 항목이 모두 남아 있음
-- 보일러플레이트라서 여기서 생긴 문제는 파생 프로젝트 전부로 퍼짐
-- B안은 단계마다 앱이 돌고 멈출 수 있어서 [INCR], 221개 파일을 작은 변경 여러 개로 나눠 검토할 수 있음
-- C안은 중간 상태를 병합하지 않으므로, 가지 안에서 CI 가 통과하지 못한다는 것만으로는 `dev` 에서 `main` 으로 가는 이 저장소의 흐름과 부딪히지 않음
+- 지금 8 을 넣으면 `tar` 권고 22건이 따라와 보안 감사가 실패함 — 넘기려면 권고 22건을 예외로 적어야 하고, 그 예외는 파생 프로젝트로 퍼짐
+- 8.0.1 은 게시 나흘째임 [REL]
+- 옮기는 동안 7 과 8 이 섞인 상태를 파생 프로젝트가 물려받음 — 시작하면 끝까지 이어서 하는 편이 나음
+- 사전 시험에서 B안이 막히는 이유는 나오지 않았음 — 두 클라이언트가 한 앱에서 돌았고, 빌드 · 시험 · 마이그레이션이 되었음
 - C안을 뒤로 둔 이유는 221개 파일의 변경을 중간 확인 없이 한꺼번에 검토해야 하고, 문제가 나면 한꺼번에 되돌려야 한다는 점임
 
 ## 고친 주장 — 검증에서 틀린 것으로 드러나 고친 것
@@ -331,7 +398,16 @@ B안과 C안에 똑같이 드는 일도 있음.
 | `db:*` 를 부르는 셸 스크립트 3개 | 4개(`scripts/init.sh` 가 빠졌음) | `grep -ln 'db:' scripts/*.sh` |
 | Prisma 명령을 부르는 곳은 `package.json` · CI · 셸 스크립트 | `.husky/pre-push` · `Dockerfile` · compose 파일 2개가 더 있음 | 「코드 밖의 자산」 절의 패턴 |
 | 데이터 문장 14개 | 15개(`DELETE FROM` 1개가 빠졌음) | 「손으로 쓴 SQL」 절의 패턴 |
-| 판을 고정해 `npx prisma` 의 영향이 없음 | 운영용 compose 는 고정돼 있지 않음 | `docker-compose.prod.yml` 35번째 줄 · `Dockerfile` 62번째 줄 |
+| 판을 고정해 `npx prisma` 의 영향이 없음 | 운영용 compose 는 고정돼 있지 않았음 — `a92bb7b` 에서 고쳐 지금은 7 에 고정됨 | `docker-compose.prod.yml` 35번째 줄 · `Dockerfile` 62번째 줄 |
+
+2026-12-26 사전 시험에서 아래도 틀렸거나 더 좋은 답이 있는 것으로 드러나 고쳤음.
+
+| 처음 적은 것 | 고친 것 | 다시 확인한 곳 |
+|---|---|---|
+| `tsconfig.json` 의 모듈 설정을 바꿔야 함 | 바꿀 필요 없음 | 형 검사 · Jest · webpack 빌드를 돌림 |
+| `strict: true` 가 사전 조건임 | 이 저장소에서는 끈 채로 됨 | 형 검사를 돌림 |
+| 위험한 쪽은 새로 만드는 DB 임 | 이미 있는 DB 도 `db update` 를 돌리면 CHECK 와 색인을 잃음 | `db update --dry-run` |
+| 모듈 단위로 옮김 | 한 트랜잭션으로 묶인 묶음마다 옮김 | 7 과 8 을 섞은 트랜잭션을 실패시켜 봄 |
 
 C안을 뒤로 둔 이유도 고쳤음. 처음에는 「가지가 CI 를 통과하지 못해 저장소의 병합 흐름과 맞지 않는다」고 적었으나, C안은 중간 상태를 병합하지 않으므로 그 이유는 성립하지 않음.
 
