@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '@weaver2/prisma';
+import { countTrafficSources } from './traffic-source.util';
 
 @Injectable()
 export class AnalyticsSchedulerService {
@@ -190,35 +191,7 @@ export class AnalyticsSchedulerService {
       },
     });
 
-    const sources = {
-      direct: 0,
-      search: 0,
-      social: 0,
-      referral: 0,
-    };
-
-    result.forEach((view) => {
-      const referrer = view.referrer;
-      if (!referrer || referrer === '') {
-        sources.direct++;
-      } else if (
-        referrer.includes('google.com') ||
-        referrer.includes('naver.com') ||
-        referrer.includes('bing.com')
-      ) {
-        sources.search++;
-      } else if (
-        referrer.includes('facebook.com') ||
-        referrer.includes('twitter.com') ||
-        referrer.includes('instagram.com')
-      ) {
-        sources.social++;
-      } else {
-        sources.referral++;
-      }
-    });
-
-    return sources;
+    return countTrafficSources(result);
   }
 
   private formatDailyTrends(

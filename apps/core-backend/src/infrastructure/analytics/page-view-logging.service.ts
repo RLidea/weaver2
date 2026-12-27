@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '@weaver2/prisma';
+import { countTrafficSources } from './traffic-source.util';
 
 export interface PageViewData {
   pageUrl: string;
@@ -124,25 +125,7 @@ export class PageViewLoggingService {
         },
       });
 
-      const sources = {
-        direct: 0,
-        search: 0,
-        social: 0,
-        referral: 0,
-      };
-
-      result.forEach((view) => {
-        const referrer = view.referrer;
-        if (!referrer || referrer === '') {
-          sources.direct++;
-        } else if (this.isSearchEngine(referrer)) {
-          sources.search++;
-        } else if (this.isSocialMedia(referrer)) {
-          sources.social++;
-        } else {
-          sources.referral++;
-        }
-      });
+      const sources = countTrafficSources(result);
 
       const total =
         sources.direct + sources.search + sources.social + sources.referral;
@@ -198,32 +181,5 @@ export class PageViewLoggingService {
       this.logger.error('Failed to get recent monthly reports:', error);
       return [];
     }
-  }
-
-  private isSearchEngine(referrer: string): boolean {
-    const searchEngines = [
-      'google.com',
-      'naver.com',
-      'daum.net',
-      'bing.com',
-      'yahoo.com',
-      'duckduckgo.com',
-      'baidu.com',
-    ];
-    return searchEngines.some((engine) => referrer.includes(engine));
-  }
-
-  private isSocialMedia(referrer: string): boolean {
-    const socialMedia = [
-      'facebook.com',
-      'twitter.com',
-      'instagram.com',
-      'linkedin.com',
-      'youtube.com',
-      'tiktok.com',
-      'kakao.com',
-      'naver.com/blog',
-    ];
-    return socialMedia.some((social) => referrer.includes(social));
   }
 }
