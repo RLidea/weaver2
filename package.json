@@ -77,8 +77,8 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1196.0",
-    "@aws-sdk/s3-request-presigner": "^3.1196.0",
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@nestjs/common": "^12.7.6",
     "@nestjs/config": "^12.1.2",
     "@nestjs/core": "^12.7.6",
@@ -156,7 +156,7 @@
     "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
-    "webpack": "^5.114.2",
+    "webpack": "^5.114.3",
     "webpack-node-externals": "^3.0.0"
   },
   "pnpm": {
