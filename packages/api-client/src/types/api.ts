@@ -18,6 +18,8 @@ export interface ApiErrorResponse {
     message: string | string[];
     path: string;
     timestamp: string;
+    /** 서버가 까닭을 코드로 알릴 때 — 예: 겹친 갱신의 401 은 `REFRESH_RACE` */
+    reason?: string;
   };
 }
 

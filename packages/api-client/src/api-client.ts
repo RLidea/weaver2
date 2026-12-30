@@ -22,6 +22,12 @@ const SESSION_ROTATING_REQUESTS = new Set([
   'DELETE /v1/users/me', // 탈퇴 — 쿠키를 지운다
 ]);
 
+/**
+ * 겹친 갱신에서 졌을 때 다시 묻기 전의 틈 — 먼저 간 갱신의 답이 쿠키에 닿을 시간이다.
+ * 서버가 `reason: REFRESH_RACE` 로 알린 401 에만 쓴다. 로그인하지 않은 사람은 기다리지 않는다.
+ */
+const REFRESH_RACE_RETRY_MS = 1000;
+
 export class ApiClient {
   private baseUrl: string;
   private isRefreshing = false;
@@ -190,6 +196,13 @@ export class ApiClient {
         this.csrfToken = null;
         response = await this.postRefresh();
       }
+      if (await this.lostRefreshRace(response)) {
+        this.csrfToken = null; // 쿠키가 바뀌었거나 곧 바뀐다
+        await new Promise((resolve) =>
+          setTimeout(resolve, REFRESH_RACE_RETRY_MS),
+        );
+        response = await this.postRefresh();
+      }
 
       const success = response.ok;
       // 성공이면 refresh_token 이 바뀌었고, 실패면 서버가 쿠키를 지웠다 — 어느 쪽이든 CSRF 는 낡았다
@@ -206,10 +219,18 @@ export class ApiClient {
     }
   }
 
+  /** 다른 탭이나 새로고침 전의 이 화면이 토큰을 먼저 바꿨는가 */
+  private async lostRefreshRace(response: Response): Promise<boolean> {
+    if (response.status !== 401) return false;
+    return (await this.readErrorBody(response))?.error?.reason === 'REFRESH_RACE';
+  }
+
   private async postRefresh(): Promise<Response> {
     return fetch(`${this.baseUrl}/v1/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
+      // 도중에 새로고침해도 브라우저가 답을 끝까지 받아 새 쿠키를 둔다
+      keepalive: true,
       headers: {
         'x-csrf-token': await this.ensureCsrfToken(),
       },

@@ -13,7 +13,10 @@ import { LocalAuthGuard } from '../guards/local-auth.guard';
 import { LocalAuthOnly } from '../decorators/local-auth-only.decorator';
 import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '@weaver2/common/decorator/public.decorator';
-import { SignInService } from '../services/sign-in.service';
+import {
+  RefreshRaceLostException,
+  SignInService,
+} from '../services/sign-in.service';
 import { SignInCompletionService } from '../services/sign-in-completion.service';
 import { Throttle } from '@nestjs/throttler';
 import { AuthUser } from '@weaver2/common/decorator/auth-user.decorator';
@@ -136,7 +139,9 @@ export class SignInController {
       return { message: 'Token refreshed successfully' };
     } catch (error) {
       this.logger.error('Token refresh failed:', (error as Error).message);
-      clearAuthCookies(res, this.isProduction);
+      // 겹친 갱신이면 다른 갱신이 받은 새 토큰이 쿠키에 있거나 곧 온다 — 지우면 그것까지 사라진다
+      if (!(error instanceof RefreshRaceLostException))
+        clearAuthCookies(res, this.isProduction);
       throw error;
     }
   }

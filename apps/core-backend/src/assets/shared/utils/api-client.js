@@ -102,7 +102,23 @@ class ApiClient {
       
       // With HttpOnly cookies, browser automatically sends refresh token
       console.log('Calling refresh endpoint with HttpOnly cookies...');
-      const refreshResponse = await this.send('/v1/auth/refresh', { method: 'POST' });
+      // keepalive: a reload mid-refresh must not lose the answer that carries the new cookie
+      const postRefresh = () => this.send('/v1/auth/refresh', { method: 'POST', keepalive: true });
+      let refreshResponse = await postRefresh();
+      if (refreshResponse.status === 401) {
+        // Another tab (or this page before a reload) rotated the token first — ask once more with the new cookie
+        const body = await refreshResponse.clone().json().catch(() => null);
+        if (body?.error?.reason === 'REFRESH_RACE') {
+          this.csrfToken = null;
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          refreshResponse = await postRefresh();
+          // The new cookie never arrived. Drop the stale one: replayed later it reads as theft and ends every session
+          if (!refreshResponse.ok) {
+            this.csrfToken = null;
+            await this.send('/v1/auth/sign-out', { method: 'POST' }).catch(() => {});
+          }
+        }
+      }
 
       console.log('Refresh response status:', refreshResponse.status);
       

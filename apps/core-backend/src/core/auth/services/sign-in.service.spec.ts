@@ -2,8 +2,9 @@ import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import {
   LoginProof,
-  passwordHashFingerprint,
+  RefreshRaceLostException,
   SignInService,
+  passwordHashFingerprint,
 } from './sign-in.service';
 import { PrismaService } from '@weaver2/prisma';
 
@@ -232,9 +233,9 @@ describe('SignInService.refresh', () => {
       .spyOn(delMod, 'DeleteRefreshTokensByUserIdCommand')
       .mockResolvedValueOnce({ count: 1 });
 
-    await expect(service.refresh('tok')).rejects.toBeInstanceOf(
-      UnauthorizedException,
-    );
+    const err: unknown = await service.refresh('tok').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(UnauthorizedException);
+    expect(err).not.toBeInstanceOf(RefreshRaceLostException);
     expect(revokeSpy).toHaveBeenCalledWith(prisma, 'u1');
   });
 
@@ -253,7 +254,7 @@ describe('SignInService.refresh', () => {
     const revokeSpy = jest.spyOn(delMod, 'DeleteRefreshTokensByUserIdCommand');
 
     await expect(service.refresh('tok')).rejects.toBeInstanceOf(
-      UnauthorizedException,
+      RefreshRaceLostException,
     );
     expect(revokeSpy).not.toHaveBeenCalled();
   });
@@ -363,7 +364,7 @@ describe('SignInService.refresh', () => {
     it('마킹이 0 건이면(동시 refresh 가 먼저 회전 · 행이 지워짐) 401 — 새 행을 두 번 만들지 않는다', async () => {
       markSpy.mockResolvedValue({ count: 0 });
       await expect(service.refresh('tok')).rejects.toBeInstanceOf(
-        UnauthorizedException,
+        RefreshRaceLostException,
       );
       expect(createSpy).not.toHaveBeenCalled();
     });

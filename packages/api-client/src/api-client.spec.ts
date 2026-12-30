@@ -14,6 +14,9 @@ class FakeServer {
   refreshToken: string | null = null;
   accessValid = false;
   refreshCalls = 0;
+  refreshInits: RequestInit[] = [];
+  /** 앞으로 이만큼의 refresh 를 「겹쳐서 졌다」로 거절한다 */
+  racesLeft = 0;
 
   /** 다른 탭이 refresh 해 쿠키가 바뀐 것처럼 */
   rotate() {
@@ -47,6 +50,17 @@ class FakeServer {
 
     if (path === '/v1/auth/refresh') {
       this.refreshCalls += 1;
+      this.refreshInits.push(init ?? {});
+      if (this.racesLeft > 0) {
+        this.racesLeft -= 1;
+        // 먼저 간 갱신이 받은 새 토큰이 쿠키에 들어온다
+        this.generation += 1;
+        this.refreshToken = `r${this.generation}`;
+        const body = unauthorized(path);
+        return Promise.resolve(
+          json(401, { ...body, error: { ...body.error, reason: 'REFRESH_RACE' } }),
+        );
+      }
       if (!this.refreshToken) return Promise.resolve(json(401, unauthorized(path)));
       this.rotate();
       return Promise.resolve(json(200, { message: 'ok', data: null }));
@@ -129,8 +143,34 @@ describe('ApiClient — CSRF 캐시와 refresh', () => {
     expect(onAuthError).not.toHaveBeenCalled();
   });
 
-  it('refresh 가 정말 거절되면(401) onAuthError 를 부른다', async () => {
+  it('refresh 가 정말 거절되면(401) onAuthError 를 부른다 — 기다리거나 다시 묻지 않는다', async () => {
     await expect(client.get('/v1/users/me')).rejects.toMatchObject({ status: 401 });
+    expect(onAuthError).toHaveBeenCalledTimes(1);
+    expect(server.refreshCalls).toBe(1);
+  });
+
+  it('refresh 는 keepalive 로 보낸다 — 도중에 새로고침해도 새 쿠키를 받게', async () => {
+    await client.post('/v1/auth/sign-in', { email: 'a', password: 'b' });
+    server.accessValid = false;
+    await client.get('/v1/users/me');
+    expect(server.refreshInits.map((i) => i.keepalive)).toEqual([true]);
+  });
+
+  it('겹친 갱신에서 지면 잠깐 뒤 한 번 더 묻고 로그인을 유지한다', async () => {
+    await client.post('/v1/auth/sign-in', { email: 'a', password: 'b' });
+    server.accessValid = false;
+    server.racesLeft = 1;
+    await expect(client.get('/v1/users/me')).resolves.toMatchObject({ data: { id: 1 } });
+    expect(server.refreshCalls).toBe(2);
+    expect(onAuthError).not.toHaveBeenCalled();
+  });
+
+  it('두 번째도 지면 끝난 것으로 본다 — 되풀이하지 않는다', async () => {
+    await client.post('/v1/auth/sign-in', { email: 'a', password: 'b' });
+    server.accessValid = false;
+    server.racesLeft = 5;
+    await expect(client.get('/v1/users/me')).rejects.toMatchObject({ status: 401 });
+    expect(server.refreshCalls).toBe(2);
     expect(onAuthError).toHaveBeenCalledTimes(1);
   });
 });

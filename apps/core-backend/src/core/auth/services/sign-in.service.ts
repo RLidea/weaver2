@@ -26,6 +26,25 @@ import { ResetAuthAttemptsCommand } from '../repositories/reset-auth-attempts.co
  */
 const REFRESH_REUSE_GRACE_MS = 30 * 1000;
 
+/** 겹친 갱신의 거절을 화면이 알아보는 표시 — 오류 본문 `error.reason` 으로 나간다 */
+export const REFRESH_RACE_REASON = 'REFRESH_RACE';
+
+/**
+ * 거의 같은 때 나간 다른 갱신이 토큰을 먼저 바꿨다(탭 둘 · 갱신 도중 새로고침). 세션은 살아 있다.
+ * 컨트롤러는 이때 쿠키를 지우지 않는다 — 먼저 간 갱신이 받은 새 토큰이 거기 있거나 곧 온다.
+ * 화면은 `reason` 을 보고 잠깐 뒤 지금 쿠키로 한 번만 다시 묻는다.
+ */
+export class RefreshRaceLostException extends UnauthorizedException {
+  constructor() {
+    super({
+      statusCode: 401,
+      message: 'Invalid or expired refresh token',
+      error: 'Unauthorized',
+      reason: REFRESH_RACE_REASON,
+    });
+  }
+}
+
 /** 없는 계정에도 bcrypt 한 번을 들이기 위한 해시(비용 10, 아무 비밀번호와도 맞지 않는다) */
 const DUMMY_PASSWORD_HASH =
   '$2b$10$CwTycUXWue0Thq9StjUM0uJ8.9BqvZGzBv6X3B7vlEPH5bWv1w7mS';
@@ -258,8 +277,9 @@ export class SignInService {
           `Refresh token reuse detected for user ${stored.userId}; revoking all sessions`,
         );
         await DeleteRefreshTokensByUserIdCommand(this.prisma, stored.userId);
+        throw new UnauthorizedException('Invalid or expired refresh token');
       }
-      throw new UnauthorizedException('Invalid or expired refresh token');
+      throw new RefreshRaceLostException();
     }
 
     // 사용자가 삭제되었거나 존재하지 않는지 확인
@@ -311,6 +331,8 @@ export class SignInService {
           `Refresh refused: session ended by back-channel logout (user ${stored.userId})`,
         );
       }
+      // 'lost' — 읽은 뒤 바꾸기 전에 다른 갱신이 먼저 바꿨다
+      if (outcome === 'lost') throw new RefreshRaceLostException();
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
     // 만료·오래된 회전 토큰 정리

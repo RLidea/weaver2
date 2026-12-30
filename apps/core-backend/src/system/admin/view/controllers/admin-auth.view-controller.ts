@@ -4,7 +4,10 @@ import { join } from 'path';
 import { Public } from '@weaver2/common/decorator/public.decorator';
 import { AuthUser } from '@weaver2/common/decorator/auth-user.decorator';
 import { CommonAuthUserDto } from '@weaver2/common/global/dto/common-auth-user.dto';
-import { SignInService } from '../../../../core/auth/services/sign-in.service';
+import {
+  RefreshRaceLostException,
+  SignInService,
+} from '../../../../core/auth/services/sign-in.service';
 import { ConfigService } from '@nestjs/config';
 import { ApiExcludeController } from '@nestjs/swagger';
 import {
@@ -63,10 +66,11 @@ export class AdminAuthViewController {
           );
           return res.redirect('/admin/security');
         }
-      } catch {
-        this.logger.debug('Invalid refresh token, clearing cookies');
-        // 무효한 토큰이면 쿠키 삭제
-        clearAuthCookies(res, isProduction);
+      } catch (error) {
+        this.logger.debug('Invalid refresh token');
+        // 무효한 토큰이면 쿠키 삭제. 겹친 갱신이면 둔다 — 다른 갱신이 받은 새 토큰까지 지우게 된다
+        if (!(error instanceof RefreshRaceLostException))
+          clearAuthCookies(res, isProduction);
       }
     }
 
