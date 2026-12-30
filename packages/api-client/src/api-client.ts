@@ -28,6 +28,33 @@ const SESSION_ROTATING_REQUESTS = new Set([
  */
 const REFRESH_RACE_RETRY_MS = 1000;
 
+/** 탭끼리 갱신을 줄 세우는 자물쇠 — 앞 탭이 멈춰 있어도 이만큼만 기다린다 */
+const REFRESH_LOCK = 'auth-refresh';
+const REFRESH_LOCK_WAIT_MS = 5000;
+
+/**
+ * 같은 출처의 탭들이 갱신을 하나씩 하게 한다. 뒤 탭은 앞 탭이 받은 새 쿠키로 갱신하니 겹치지 않는다.
+ * 새로고침으로 화면이 사라지면 자물쇠도 풀린다 — 그때 겹치는 것은 REFRESH_RACE 재시도가 받는다.
+ */
+async function withRefreshLock<T>(run: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks) return run();
+  let started = false;
+  try {
+    return await locks.request(
+      REFRESH_LOCK,
+      { signal: AbortSignal.timeout(REFRESH_LOCK_WAIT_MS) },
+      () => {
+        started = true;
+        return run();
+      },
+    );
+  } catch (error) {
+    if (started) throw error;
+    return run(); // 자물쇠를 못 얻었다 — 줄을 서지 않고 갱신한다
+  }
+}
+
 export class ApiClient {
   private baseUrl: string;
   private isRefreshing = false;
@@ -189,23 +216,7 @@ export class ApiClient {
     this.isRefreshing = true;
 
     try {
-      let response = await this.postRefresh();
-      // 받아 둔 CSRF 가 낡았다(다른 탭이 refresh 해 쿠키가 바뀌는 등) → 새로 받아 1회 재시도.
-      // 403 은 미들웨어에서 끊겨 refresh 핸들러에 닿지 않으므로, 여기서 포기하면 쿠키도 안 지워진다.
-      if (response.status === 403) {
-        this.csrfToken = null;
-        response = await this.postRefresh();
-      }
-      if (await this.lostRefreshRace(response)) {
-        this.csrfToken = null; // 쿠키가 바뀌었거나 곧 바뀐다
-        await new Promise((resolve) =>
-          setTimeout(resolve, REFRESH_RACE_RETRY_MS),
-        );
-        response = await this.postRefresh();
-        if (!response.ok) await this.dropStaleSession();
-      }
-
-      const success = response.ok;
+      const success = await withRefreshLock(() => this.refreshSession());
       // 성공이면 refresh_token 이 바뀌었고, 실패면 서버가 쿠키를 지웠다 — 어느 쪽이든 CSRF 는 낡았다
       this.csrfToken = null;
 
@@ -218,6 +229,31 @@ export class ApiClient {
     } finally {
       this.isRefreshing = false;
     }
+  }
+
+  private async refreshSession(): Promise<boolean> {
+    let response = await this.postRefreshWithCsrfRetry();
+    if (await this.lostRefreshRace(response)) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, REFRESH_RACE_RETRY_MS),
+      );
+      this.csrfToken = null; // 기다리는 사이 쿠키가 바뀌었을 것이다
+      response = await this.postRefreshWithCsrfRetry();
+      // 또 졌을 때만 지운다 — 5xx · 429 로 실패한 것은 쿠키가 낡았다는 뜻이 아니다
+      if (await this.lostRefreshRace(response)) await this.dropStaleSession();
+    }
+    return response.ok;
+  }
+
+  /**
+   * 받아 둔 CSRF 가 낡았으면(다른 탭이 refresh 해 쿠키가 바뀌는 등) 새로 받아 1회 재시도한다.
+   * 403 은 미들웨어에서 끊겨 refresh 핸들러에 닿지 않으므로, 여기서 포기하면 쿠키도 안 지워진다.
+   */
+  private async postRefreshWithCsrfRetry(): Promise<Response> {
+    const response = await this.postRefresh();
+    if (response.status !== 403) return response;
+    this.csrfToken = null;
+    return this.postRefresh();
   }
 
   /** 다른 탭이나 새로고침 전의 이 화면이 토큰을 먼저 바꿨는가 */

@@ -29,6 +29,9 @@ const REFRESH_REUSE_GRACE_MS = 30 * 1000;
 /** 겹친 갱신의 거절을 화면이 알아보는 표시 — 오류 본문 `error.reason` 으로 나간다 */
 export const REFRESH_RACE_REASON = 'REFRESH_RACE';
 
+/** 겹친 갱신에서 졌을 때 다시 해 보기 전의 틈 — 먼저 간 갱신의 답이 쿠키에 닿을 시간 */
+export const REFRESH_RACE_RETRY_MS = 1000;
+
 /**
  * 거의 같은 때 나간 다른 갱신이 토큰을 먼저 바꿨다(탭 둘 · 갱신 도중 새로고침). 세션은 살아 있다.
  * 컨트롤러는 이때 쿠키를 지우지 않는다 — 먼저 간 갱신이 받은 새 토큰이 거기 있거나 곧 온다.

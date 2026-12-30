@@ -8,14 +8,15 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test';
  * 서버는 갱신 요청이 닿는 순간 refresh_token 을 새것으로 바꾼다. 그 답이 브라우저에 닿기 전에
  * 낡은 토큰으로 갱신이 한 번 더 나가면 401 이다. 두 자리에서 그렇게 된다.
  *   - 갱신 도중 새로고침 — 새 화면이 낡은 토큰을 들고 간다
- *   - 탭 둘이 함께 갱신 — 늦은 탭이 낡은 토큰을 들고 간다
+ *   - 탭 여럿이 함께 갱신 — 늦은 탭이 낡은 토큰을 들고 간다 (Web Locks 로 하나씩 하게 해 막는다)
  *
- * 순서를 고정한다: 서버가 답함 → 답을 붙잡아 둠 → 낡은 토큰의 갱신이 401 → 답을 놓음.
+ * 새로고침 시험은 순서를 고정한다: 서버가 답함 → 답을 붙잡아 둠 → 낡은 토큰의 갱신이 401 → 답을 놓음.
  * 답을 붙잡는 일은 작은 중계 서버가 한다. `route.fetch()` 로 늦추면 원래 요청의 `keepalive` 를 못 잰다.
  */
 
 const ADMIN_EMAIL = 'admin@weaver.com';
 const ADMIN_PASSWORD = 'secret!!';
+const API_URL = process.env.E2E_API_URL ?? 'http://localhost:4000';
 const REFRESH = '**/v1/auth/refresh';
 
 async function loginAsAdmin(page: Page) {
@@ -89,6 +90,7 @@ async function holdFirstRefresh(context: BrowserContext) {
   return {
     serverAnswered,
     statuses,
+    release,
     close: () => {
       release();
       relay.close();
@@ -122,28 +124,55 @@ test.describe('세션 — 갱신이 겹칠 때', () => {
     }
   });
 
-  test('탭 둘이 함께 갱신해도 둘 다 로그인이 유지된다', async ({ page, context }) => {
+  test('탭 셋이 함께 갱신해도 하나씩 갱신하고 모두 로그인이 유지된다', async ({ page, context }) => {
     await loginAsAdmin(page);
-    const other = await context.newPage();
-    await other.goto('/dashboard');
-    await expect(other.locator('header button[aria-haspopup="menu"]')).toBeVisible();
+    const tabs = [page, await context.newPage(), await context.newPage()];
+    for (const tab of tabs.slice(1)) {
+      await tab.goto('/dashboard');
+      await expect(tab.locator('header button[aria-haspopup="menu"]')).toBeVisible();
+    }
     const hold = await holdFirstRefresh(context);
     try {
       await context.clearCookies({ name: 'access_token' });
       await page.locator('header a[href="/notifications"]').click();
       await hold.serverAnswered;
       expect(hold.statuses[0], '서버가 토큰을 바꾸지 않았다').toBeLessThan(300);
-      await other.locator('header a[href="/notifications"]').click();
+      for (const tab of tabs.slice(1)) {
+        await tab.locator('header a[href="/notifications"]').click();
+      }
+      await page.waitForTimeout(500);
+      hold.release();
 
-      await expect.poll(() => hold.statuses, { timeout: 10_000 }).toContain(401);
       await page.waitForTimeout(3_000);
-      for (const tab of [page, other]) {
+      for (const tab of tabs) {
         await expect(tab).toHaveURL(/\/notifications$/);
         await expect(tab.getByRole('heading', { name: '알림', level: 1 })).toBeVisible();
       }
+      expect(hold.statuses, '갱신이 겹쳤다').not.toContain(401);
       expect(await refreshCookie(context)).toBeTruthy();
     } finally {
       hold.close();
     }
+  });
+});
+
+test.describe('관리자 로그인 화면 — 갱신이 겹칠 때', () => {
+  test('겹쳐 열면 쿠키를 두고 한 번 더 오게 하고, 그래도 낡았으면 지운다', async ({ page, context }) => {
+    await loginAsAdmin(page);
+    // 같은 낡은 토큰으로 두 번 연다 — 브라우저 쿠키 통에 손대지 않게 요청을 직접 보낸다
+    const cookie = `refresh_token=${await refreshCookie(context)}`;
+    const open = (path: string) =>
+      fetch(`${API_URL}${path}`, { headers: { cookie }, redirect: 'manual' });
+
+    const winner = await open('/admin/login');
+    expect(winner.headers.get('location')).toBe('/admin/security');
+    const loser = await open('/admin/login');
+    expect(loser.headers.get('location')).toBe('/admin/login?refreshed=1');
+    expect(loser.headers.getSetCookie().join()).not.toContain('refresh_token=');
+
+    // 새 쿠키가 끝내 안 왔으면 낡은 것을 지우고 로그인 칸을 보인다 — 맴돌지 않는다
+    const again = await open('/admin/login?refreshed=1');
+    expect(again.status).toBe(200);
+    expect(again.headers.getSetCookie().join()).toContain('refresh_token=;');
   });
 });

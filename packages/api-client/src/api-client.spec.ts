@@ -18,6 +18,8 @@ class FakeServer {
   /** 앞으로 이만큼의 refresh 를 「겹쳐서 졌다」로 거절한다 */
   racesLeft = 0;
   signOutCalls = 0;
+  /** 겹쳐서 진 다음 refresh 를 이 상태로 거절한다 */
+  statusAfterRace: number | null = null;
 
   /** 다른 탭이 refresh 해 쿠키가 바뀐 것처럼 */
   rotate() {
@@ -61,6 +63,11 @@ class FakeServer {
         return Promise.resolve(
           json(401, { ...body, error: { ...body.error, reason: 'REFRESH_RACE' } }),
         );
+      }
+      if (this.statusAfterRace && this.refreshCalls > 1) {
+        const status = this.statusAfterRace;
+        this.statusAfterRace = null;
+        return Promise.resolve(json(status, { success: false }));
       }
       if (!this.refreshToken) return Promise.resolve(json(401, unauthorized(path)));
       this.rotate();
@@ -180,5 +187,44 @@ describe('ApiClient — CSRF 캐시와 refresh', () => {
     expect(server.signOutCalls).toBe(1);
     expect(server.refreshCalls).toBe(2);
     expect(onAuthError).toHaveBeenCalledTimes(1);
+  });
+
+  it('다시 물었을 때 CSRF 로 막히면(403) 새로 받아 한 번 더 한다 — 쿠키를 지우지 않는다', async () => {
+    await client.post('/v1/auth/sign-in', { email: 'a', password: 'b' });
+    server.accessValid = false;
+    server.racesLeft = 1;
+    server.statusAfterRace = 403;
+    await expect(client.get('/v1/users/me')).resolves.toMatchObject({ data: { id: 1 } });
+    expect(server.signOutCalls).toBe(0);
+  });
+
+  it('다시 물었을 때 서버가 잠깐 아프면(503) 쿠키를 지우지 않는다', async () => {
+    await client.post('/v1/auth/sign-in', { email: 'a', password: 'b' });
+    server.accessValid = false;
+    server.racesLeft = 1;
+    server.statusAfterRace = 503;
+    await expect(client.get('/v1/users/me')).rejects.toMatchObject({ status: 401 });
+    expect(server.signOutCalls).toBe(0);
+  });
+
+  it('두 화면이 함께 갱신해도 하나씩 한다 (Web Locks)', async () => {
+    await client.post('/v1/auth/sign-in', { email: 'a', password: 'b' });
+    server.accessValid = false;
+    let active = 0;
+    let most = 0;
+    const inner = global.fetch;
+    global.fetch = (async (input: string, init?: RequestInit) => {
+      if (!String(input).endsWith('/v1/auth/refresh')) return inner(input, init);
+      active += 1;
+      most = Math.max(most, active);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const response = await inner(input, init);
+      active -= 1;
+      return response;
+    }) as typeof fetch;
+    const other = new (client.constructor as ApiClientModule['ApiClient'])(BASE);
+    await Promise.all([client.get('/v1/users/me'), other.get('/v1/users/me')]);
+    expect(server.refreshCalls).toBe(2);
+    expect(most).toBe(1);
   });
 });

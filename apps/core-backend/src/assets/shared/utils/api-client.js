@@ -80,6 +80,24 @@ class ApiClient {
   }
 
   /**
+   * One refresh at a time across tabs: the next tab then refreshes with the new cookie instead of losing the race.
+   * A stuck tab holds others back for 5 seconds at most.
+   */
+  async withRefreshLock(run) {
+    if (!navigator.locks) return run();
+    let started = false;
+    try {
+      return await navigator.locks.request('auth-refresh', { signal: AbortSignal.timeout(5000) }, () => {
+        started = true;
+        return run();
+      });
+    } catch (error) {
+      if (started) throw error;
+      return run();
+    }
+  }
+
+  /**
    * Handle token refresh when 401 error occurs
    */
   async handleTokenRefresh(originalUrl, originalOptions) {
@@ -104,21 +122,28 @@ class ApiClient {
       console.log('Calling refresh endpoint with HttpOnly cookies...');
       // keepalive: a reload mid-refresh must not lose the answer that carries the new cookie
       const postRefresh = () => this.send('/v1/auth/refresh', { method: 'POST', keepalive: true });
-      let refreshResponse = await postRefresh();
-      if (refreshResponse.status === 401) {
+      const lostRace = async (response) => {
+        if (response.status !== 401) return false;
+        const body = await response.clone().json().catch(() => null);
+        return body?.error?.reason === 'REFRESH_RACE';
+      };
+      const refreshSession = async () => {
+        let response = await postRefresh();
         // Another tab (or this page before a reload) rotated the token first — ask once more with the new cookie
-        const body = await refreshResponse.clone().json().catch(() => null);
-        if (body?.error?.reason === 'REFRESH_RACE') {
-          this.csrfToken = null;
+        if (await lostRace(response)) {
           await new Promise((resolve) => setTimeout(resolve, 1000));
-          refreshResponse = await postRefresh();
-          // The new cookie never arrived. Drop the stale one: replayed later it reads as theft and ends every session
-          if (!refreshResponse.ok) {
+          this.csrfToken = null;
+          response = await postRefresh();
+          // Lost again: the new cookie never arrived. Drop the stale one — replayed later it reads as theft
+          // and ends every session. Other failures (5xx, 429) say nothing about the cookie, so it stays
+          if (await lostRace(response)) {
             this.csrfToken = null;
             await this.send('/v1/auth/sign-out', { method: 'POST' }).catch(() => {});
           }
         }
-      }
+        return response;
+      };
+      const refreshResponse = await this.withRefreshLock(refreshSession);
 
       console.log('Refresh response status:', refreshResponse.status);
       

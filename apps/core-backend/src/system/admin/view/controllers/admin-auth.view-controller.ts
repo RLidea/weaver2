@@ -5,6 +5,7 @@ import { Public } from '@weaver2/common/decorator/public.decorator';
 import { AuthUser } from '@weaver2/common/decorator/auth-user.decorator';
 import { CommonAuthUserDto } from '@weaver2/common/global/dto/common-auth-user.dto';
 import {
+  REFRESH_RACE_RETRY_MS,
   RefreshRaceLostException,
   SignInService,
 } from '../../../../core/auth/services/sign-in.service';
@@ -68,9 +69,19 @@ export class AdminAuthViewController {
         }
       } catch (error) {
         this.logger.debug('Invalid refresh token');
-        // 무효한 토큰이면 쿠키 삭제. 겹친 갱신이면 둔다 — 다른 갱신이 받은 새 토큰까지 지우게 된다
-        if (!(error instanceof RefreshRaceLostException))
-          clearAuthCookies(res, isProduction);
+        // 겹친 갱신이면 쿠키를 둔다 — 다른 갱신이 받은 새 토큰까지 지우게 된다.
+        // 새 쿠키가 닿을 틈 뒤에 한 번만 다시 온다. 그래도 낡은 토큰이면 새것이 안 온 것이니 지운다
+        if (
+          error instanceof RefreshRaceLostException &&
+          req.query.refreshed !== '1'
+        ) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, REFRESH_RACE_RETRY_MS),
+          );
+          return res.redirect('/admin/login?refreshed=1');
+        }
+        // 무효한 토큰이면 쿠키 삭제
+        clearAuthCookies(res, isProduction);
       }
     }
 
