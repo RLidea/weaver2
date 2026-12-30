@@ -202,6 +202,7 @@ export class ApiClient {
           setTimeout(resolve, REFRESH_RACE_RETRY_MS),
         );
         response = await this.postRefresh();
+        if (!response.ok) await this.dropStaleSession();
       }
 
       const success = response.ok;
@@ -223,6 +224,23 @@ export class ApiClient {
   private async lostRefreshRace(response: Response): Promise<boolean> {
     if (response.status !== 401) return false;
     return (await this.readErrorBody(response))?.error?.reason === 'REFRESH_RACE';
+  }
+
+  /**
+   * 새 토큰이 끝내 안 왔다(답이 통신에서 사라짐). 쥔 낡은 쿠키를 지운다 —
+   * 남겨 두면 30초 뒤 다시 나갔을 때 서버가 도난으로 보고 그 사람의 모든 기기를 로그아웃시킨다.
+   */
+  private async dropStaleSession(): Promise<void> {
+    this.csrfToken = null;
+    try {
+      await fetch(`${this.baseUrl}/v1/auth/sign-out`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'x-csrf-token': await this.ensureCsrfToken() },
+      });
+    } catch {
+      // 못 지워도 로그인 화면으로 보내는 일은 그대로 한다
+    }
   }
 
   private async postRefresh(): Promise<Response> {

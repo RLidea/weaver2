@@ -17,6 +17,7 @@ class FakeServer {
   refreshInits: RequestInit[] = [];
   /** 앞으로 이만큼의 refresh 를 「겹쳐서 졌다」로 거절한다 */
   racesLeft = 0;
+  signOutCalls = 0;
 
   /** 다른 탭이 refresh 해 쿠키가 바뀐 것처럼 */
   rotate() {
@@ -63,6 +64,12 @@ class FakeServer {
       }
       if (!this.refreshToken) return Promise.resolve(json(401, unauthorized(path)));
       this.rotate();
+      return Promise.resolve(json(200, { message: 'ok', data: null }));
+    }
+
+    if (path === '/v1/auth/sign-out') {
+      this.signOutCalls += 1;
+      this.refreshToken = null;
       return Promise.resolve(json(200, { message: 'ok', data: null }));
     }
 
@@ -165,11 +172,12 @@ describe('ApiClient — CSRF 캐시와 refresh', () => {
     expect(onAuthError).not.toHaveBeenCalled();
   });
 
-  it('두 번째도 지면 끝난 것으로 본다 — 되풀이하지 않는다', async () => {
+  it('두 번째도 지면 끝난 것으로 보고 낡은 쿠키를 지운다 — 되풀이하지 않는다', async () => {
     await client.post('/v1/auth/sign-in', { email: 'a', password: 'b' });
     server.accessValid = false;
     server.racesLeft = 5;
     await expect(client.get('/v1/users/me')).rejects.toMatchObject({ status: 401 });
+    expect(server.signOutCalls).toBe(1);
     expect(server.refreshCalls).toBe(2);
     expect(onAuthError).toHaveBeenCalledTimes(1);
   });
